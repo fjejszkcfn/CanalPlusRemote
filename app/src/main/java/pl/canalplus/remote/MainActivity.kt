@@ -11,12 +11,16 @@ import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.View
 import android.widget.Button
+import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -24,9 +28,12 @@ import android.widget.Toast
 
 class MainActivity : Activity() {
 
-    private val red = Color.rgb(229, 29, 54)
-    private val panel = Color.rgb(42, 45, 51)
-    private val buttonColor = Color.rgb(62, 66, 74)
+    private val red = Color.rgb(220, 25, 45)
+    private val background = Color.rgb(17, 18, 21)
+    private val panel = Color.rgb(34, 36, 41)
+    private val buttonColor = Color.rgb(53, 56, 63)
+    private val textColor = Color.WHITE
+
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var adapter: BluetoothAdapter? = null
@@ -38,7 +45,6 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var deviceInfo: TextView
 
-    // Raport HID: klawiatura i sterowanie multimediami
     private val descriptor = """
         05 01
         09 06
@@ -125,188 +131,286 @@ class MainActivity : Activity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(24))
-            setBackgroundColor(Color.rgb(23, 25, 29))
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(18), dp(12), dp(18), dp(24))
+            setBackgroundColor(background)
         }
 
         scroll.addView(root)
         setContentView(scroll)
 
         val header = TextView(this).apply {
-            text = "C+   CANAL+ REMOTE"
-            textSize = 22f
-            setTextColor(Color.WHITE)
+            text = "REMOTE"
+            textSize = 23f
+            letterSpacing = 0.18f
+            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(18))
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(12), 0, dp(14))
         }
-
-        root.addView(header)
+        root.addView(header, matchWrap())
 
         status = TextView(this).apply {
-            textSize = 14f
-            setTextColor(Color.LTGRAY)
+            textSize = 13f
             gravity = Gravity.CENTER
+            setTextColor(Color.LTGRAY)
             setPadding(dp(10), dp(12), dp(10), dp(12))
-            setBackgroundColor(panel)
+            background = rounded(panel, 14)
         }
-
         root.addView(status, matchWrap())
 
         deviceInfo = TextView(this).apply {
             text = "Dekoder: nie wybrano"
-            textSize = 13f
-            setTextColor(Color.LTGRAY)
+            textSize = 12f
             gravity = Gravity.CENTER
-            setPadding(0, dp(10), 0, dp(10))
+            setTextColor(Color.LTGRAY)
+            setPadding(0, dp(8), 0, dp(8))
         }
-
         root.addView(deviceInfo)
 
-        addButton(root, "1. Włącz Bluetooth HID", red) {
-            startHid()
-        }
-
-        addButton(root, "2. Wybierz sparowany dekoder", buttonColor) {
+        val connectionRow = row(root)
+        addButton(connectionRow, "HID", buttonColor, 1f) { startHid() }
+        addButton(connectionRow, "WYBIERZ", buttonColor, 1f) {
             choosePairedDevice()
         }
-
-        addButton(root, "Połącz z wybranym urządzeniem", buttonColor) {
+        addButton(connectionRow, "POŁĄCZ", red, 1f) {
             connectSelected()
         }
 
-        val powerRow = row(root)
-
-        addButton(powerRow, "POWER", red, 1f) {
-            sendConsumer(0x0030)
-        }
-
-        addButton(powerRow, "HOME", buttonColor, 1f) {
-            sendConsumer(0x0223)
-        }
-
-        addButton(powerRow, "MENU", buttonColor, 1f) {
-            sendKeyboard(0x65)
-        }
+        addSectionTitle(root, "NAWIGACJA")
 
         val pad = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(panel)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            background = rounded(panel, 24)
+            setPadding(dp(12), dp(14), dp(12), dp(14))
         }
 
-        val padParams = matchWrap().apply {
-            topMargin = dp(14)
-            bottomMargin = dp(14)
-        }
+        root.addView(
+            pad,
+            matchWrap().apply {
+                topMargin = dp(5)
+                bottomMargin = dp(12)
+            }
+        )
 
-        root.addView(pad, padParams)
-
-        addButton(pad, "▲", buttonColor, 1f) {
-            sendKeyboard(0x52)
-        }
+        addRoundButton(pad, "▲", buttonColor, 0x52)
 
         val middle = row(pad)
+        addRoundButton(middle, "◀", buttonColor, 0x50, 1f)
+        addRoundButton(middle, "OK", red, 0x28, 1.15f)
+        addRoundButton(middle, "▶", buttonColor, 0x4F, 1f)
 
-        addButton(middle, "◀", buttonColor, 1f) {
-            sendKeyboard(0x50)
-        }
+        addRoundButton(pad, "▼", buttonColor, 0x51)
 
-        addButton(middle, "OK", red, 1.2f) {
-            sendKeyboard(0x28)
-        }
-
-        addButton(middle, "▶", buttonColor, 1f) {
-            sendKeyboard(0x4F)
-        }
-
-        addButton(pad, "▼", buttonColor, 1f) {
-            sendKeyboard(0x51)
-        }
-
-        val controls = row(root)
-
-        addButton(controls, "WSTECZ", buttonColor, 1f) {
+        val navigation = row(root)
+        addButton(navigation, "WSTECZ", buttonColor, 1f) {
             sendKeyboard(0x29)
         }
+        addButton(navigation, "HOME", buttonColor, 1f) {
+            sendConsumer(0x0223)
+        }
+        addButton(navigation, "MENU", buttonColor, 1f) {
+            sendKeyboard(0x65)
+        }
 
-        addButton(controls, "VOL +", buttonColor, 1f) {
+        addSectionTitle(root, "STEROWANIE")
+
+        val volume = row(root)
+        addButton(volume, "VOL −", buttonColor, 1f) {
+            sendConsumer(0x00EA)
+        }
+        addButton(volume, "MUTE", buttonColor, 1f) {
+            sendConsumer(0x00E2)
+        }
+        addButton(volume, "VOL +", buttonColor, 1f) {
             sendConsumer(0x00E9)
         }
 
-        addButton(controls, "VOL -", buttonColor, 1f) {
-            sendConsumer(0x00EA)
-        }
-
         val media = row(root)
-
-        addButton(media, "CH -", buttonColor, 1f) {
+        addButton(media, "CH −", buttonColor, 1f) {
             sendConsumer(0x009D)
         }
-
-        addButton(media, "PLAY/PAUSE", buttonColor, 1f) {
+        addButton(media, "PLAY / PAUSE", buttonColor, 1.5f) {
             sendConsumer(0x00CD)
         }
-
         addButton(media, "CH +", buttonColor, 1f) {
             sendConsumer(0x009C)
         }
 
-        addButton(root, "Wycisz", buttonColor) {
-            sendConsumer(0x00E2)
+        addSectionTitle(root, "KLAWIATURA NUMERYCZNA")
+
+        val numbers = GridLayout(this).apply {
+            columnCount = 3
+            rowCount = 4
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+            background = rounded(panel, 20)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
         }
+
+        root.addView(
+            numbers,
+            matchWrap().apply {
+                topMargin = dp(4)
+                bottomMargin = dp(12)
+            }
+        )
+
+        val numberKeys = listOf(
+            "1" to 0x1E, "2" to 0x1F, "3" to 0x20,
+            "4" to 0x21, "5" to 0x22, "6" to 0x23,
+            "7" to 0x24, "8" to 0x25, "9" to 0x26,
+            "" to 0, "0" to 0x27, "⌫" to 0x2A
+        )
+
+        numberKeys.forEach { (label, key) ->
+            val button = TextView(this).apply {
+                text = label
+                textSize = 20f
+                gravity = Gravity.CENTER
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                background = rounded(buttonColor, 14)
+                setOnClickListener {
+                    if (key != 0) sendKeyboard(key)
+                }
+            }
+
+            val params = GridLayout.LayoutParams().apply {
+                width = 0
+                height = dp(54)
+                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            }
+
+            if (label.isNotEmpty()) numbers.addView(button, params)
+            else numbers.addView(View(this), params)
+        }
+
+        val power = TextView(this).apply {
+            text = "⏻  ZASILANIE"
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(red, 18)
+            setPadding(dp(12), dp(15), dp(12), dp(15))
+            setOnClickListener { sendConsumer(0x0030) }
+        }
+
+        root.addView(
+            power,
+            matchWrap().apply {
+                topMargin = dp(8)
+            }
+        )
 
         val note = TextView(this).apply {
-            text = "Pilot wymaga aktywnej rejestracji HID i sparowania z dekoderem. Pozostaw aplikację otwartą podczas używania."
-            textSize = 12f
+            text = "Pozostaw aplikację otwartą podczas korzystania z pilota."
+            textSize = 11f
+            gravity = Gravity.CENTER
             setTextColor(Color.GRAY)
-            setPadding(dp(4), dp(14), dp(4), 0)
+            setPadding(dp(5), dp(16), dp(5), 0)
         }
-
         root.addView(note)
+
         refreshStatus()
     }
 
+    private fun addSectionTitle(parent: LinearLayout, title: String) {
+        val label = TextView(this).apply {
+            text = title
+            textSize = 12f
+            letterSpacing = 0.12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.LTGRAY)
+            setPadding(dp(4), dp(16), dp(4), dp(5))
+        }
+        parent.addView(label, matchWrap())
+    }
+
     private fun row(parent: LinearLayout): LinearLayout {
-        return LinearLayout(this).apply {
+        val result = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            parent.addView(
-                this,
-                matchWrap().apply { topMargin = dp(4) }
-            )
         }
+        parent.addView(
+            result,
+            matchWrap().apply { topMargin = dp(3) }
+        )
+        return result
     }
 
     private fun addButton(
         parent: LinearLayout,
         label: String,
         color: Int,
-        weight: Float = 0f,
+        weight: Float,
         action: () -> Unit
     ) {
-        val b = Button(this).apply {
+        val button = TextView(this).apply {
             text = label
-            textSize = 14f
-            isAllCaps = false
+            textSize = 12f
+            gravity = Gravity.CENTER
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
-            setBackgroundColor(color)
+            background = rounded(color, 14)
+            setPadding(dp(4), dp(8), dp(4), dp(8))
             setOnClickListener { action() }
-            minHeight = dp(48)
-            setPadding(dp(8), dp(6), dp(8), dp(6))
         }
+
+        val params = LinearLayout.LayoutParams(
+            0,
+            dp(48),
+            weight
+        ).apply {
+            setMargins(dp(3), dp(3), dp(3), dp(3))
+        }
+
+        parent.addView(button, params)
+    }
+
+    private fun addRoundButton(
+        parent: LinearLayout,
+        label: String,
+        color: Int,
+        key: Int,
+        weight: Float = 0f
+    ) {
+        val button = TextView(this).apply {
+            text = label
+            textSize = if (label == "OK") 17f else 25f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = oval(color)
+            setOnClickListener { sendKeyboard(key) }
+        }
+
+        val size = if (weight > 1f) dp(68) else dp(62)
 
         val params = if (weight > 0f) {
-            LinearLayout.LayoutParams(0, dp(52), weight).apply {
-                setMargins(dp(3), dp(3), dp(3), dp(3))
-            }
+            LinearLayout.LayoutParams(0, size, weight)
         } else {
-            LinearLayout.LayoutParams(-1, dp(48)).apply {
-                setMargins(dp(2), dp(3), dp(2), dp(3))
-            }
+            LinearLayout.LayoutParams(size, size)
         }
 
-        parent.addView(b, params)
+        params.setMargins(dp(7), dp(5), dp(7), dp(5))
+        parent.addView(button, params)
+    }
+
+    private fun rounded(color: Int, radius: Int): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+    }
+
+    private fun oval(color: Int): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(color)
+        }
     }
 
     private fun ensurePermissionThenStart() {
@@ -338,7 +442,7 @@ class MainActivity : Activity() {
         ) {
             startHid()
         } else {
-            toast("Brak zgody Bluetooth. Pilot nie może się połączyć.")
+            toast("Brak zgody Bluetooth.")
         }
     }
 
@@ -352,7 +456,7 @@ class MainActivity : Activity() {
         }
 
         if (Build.VERSION.SDK_INT < 28) {
-            toast("Telefon musi obsługiwać Android 9 lub nowszy.")
+            toast("Wymagany Android 9 lub nowszy.")
             return
         }
 
@@ -363,7 +467,7 @@ class MainActivity : Activity() {
         )
 
         if (!ok) {
-            toast("Nie udało się uruchomić profilu Bluetooth HID.")
+            toast("Nie udało się uruchomić Bluetooth HID.")
         }
 
         refreshStatus()
@@ -371,13 +475,12 @@ class MainActivity : Activity() {
 
     private fun registerHid() {
         val service = hid ?: return
-
         if (registered) return
 
         val sdp = BluetoothHidDeviceAppSdpSettings(
-            "Canal+ Remote",
+            "Remote Control",
             "Bluetooth remote control",
-            "Canal+ Remote",
+            "Remote",
             0x00,
             descriptor
         )
@@ -407,16 +510,16 @@ class MainActivity : Activity() {
         }
 
         if (devices.isEmpty()) {
-            toast("Najpierw sparuj dekoder z telefonem w ustawieniach Bluetooth.")
+            toast("Najpierw sparuj dekoder w ustawieniach Bluetooth.")
             return
         }
 
         val names = devices.map {
-            (it.name ?: "Urządzenie") + "  (" + it.address + ")"
+            (it.name ?: "Urządzenie") + " (" + it.address + ")"
         }.toTypedArray()
 
         android.app.AlertDialog.Builder(this)
-            .setTitle("Wybierz Canal+ Box")
+            .setTitle("Wybierz dekoder")
             .setItems(names) { _, which ->
                 target = devices[which]
                 deviceInfo.text = "Wybrano: ${target?.name ?: "urządzenie"}"
@@ -433,12 +536,12 @@ class MainActivity : Activity() {
         val device = target
 
         if (service == null || !registered) {
-            toast("Najpierw uruchom rejestrację Bluetooth HID.")
+            toast("Najpierw uruchom HID.")
             return
         }
 
         if (device == null) {
-            toast("Najpierw wybierz sparowany dekoder.")
+            toast("Najpierw wybierz dekoder.")
             return
         }
 
@@ -463,9 +566,7 @@ class MainActivity : Activity() {
             service.sendReport(
                 d,
                 1,
-                byteArrayOf(
-                    0, 0, key.toByte(), 0, 0, 0, 0, 0
-                )
+                byteArrayOf(0, 0, key.toByte(), 0, 0, 0, 0, 0)
             )
 
             mainHandler.postDelayed({
@@ -523,7 +624,6 @@ class MainActivity : Activity() {
             )
             return false
         }
-
         return true
     }
 
@@ -534,9 +634,9 @@ class MainActivity : Activity() {
 
         status.text = when {
             !bt -> "Bluetooth telefonu: wyłączony"
-            !registered -> "Bluetooth: włączony – HID: rejestracja oczekuje"
-            connected -> "Bluetooth HID: połączono z dekoderem"
-            else -> "Bluetooth HID: aktywny – oczekiwanie na połączenie"
+            !registered -> "Bluetooth włączony – oczekiwanie na HID"
+            connected -> "Połączono z dekoderem"
+            else -> "HID aktywny – oczekiwanie na połączenie"
         }
 
         if (::deviceInfo.isInitialized && target != null) {
@@ -547,8 +647,8 @@ class MainActivity : Activity() {
     private fun matchWrap() =
         LinearLayout.LayoutParams(-1, -2)
 
-    private fun dp(v: Int) =
-        (v * resources.displayMetrics.density).toInt()
+    private fun dp(value: Int): Int =
+        (value * resources.displayMetrics.density).toInt()
 
     private fun toast(message: String) {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
