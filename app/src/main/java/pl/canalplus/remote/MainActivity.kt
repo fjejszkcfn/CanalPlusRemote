@@ -29,7 +29,7 @@ import android.widget.Toast
 class MainActivity : Activity() {
 
     private val red = Color.rgb(220, 25, 45)
-    private val background = Color.rgb(17, 18, 21)
+    private val screenBackground = Color.rgb(17, 18, 21)
     private val panel = Color.rgb(34, 36, 41)
     private val buttonColor = Color.rgb(53, 56, 63)
     private val textColor = Color.WHITE
@@ -133,7 +133,7 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(dp(18), dp(12), dp(18), dp(24))
-            setBackgroundColor(background)
+            setBackgroundColor(screenBackground)
         }
 
         scroll.addView(root)
