@@ -3,11 +3,13 @@ package pl.canalplus.remote
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothHidDevice
 import android.bluetooth.BluetoothHidDeviceAppSdpSettings
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -18,7 +20,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
-import android.view.View
 import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.text.InputType
@@ -100,7 +101,10 @@ class MainActivity : Activity() {
 
     private val profileListener = object : BluetoothProfile.ServiceListener {
 
-        override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+        override fun onServiceConnected(
+            profile: Int,
+            proxy: BluetoothProfile
+        ) {
             if (profile == BluetoothProfile.HID_DEVICE) {
                 hid = proxy as BluetoothHidDevice
                 registerHid()
@@ -120,7 +124,7 @@ class MainActivity : Activity() {
 
         adapter = (
             getSystemService(Context.BLUETOOTH_SERVICE)
-                as android.bluetooth.BluetoothManager
+                as BluetoothManager
             ).adapter
 
         buildUi()
@@ -169,7 +173,7 @@ class MainActivity : Activity() {
         }
         root.addView(deviceInfo)
 
-        // ZASILANIE I USPIENIE
+        // ZASILANIE I USYPIANIE
 
         val powerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -285,7 +289,7 @@ class MainActivity : Activity() {
             sendConsumer(0x009C)
         }
 
-        // NOWA KLAWIATURA TEKSTOWA
+        // WPISYWANIE TEKSTU
 
         addSectionTitle(root, "WPISYWANIE TEKSTU")
 
@@ -319,7 +323,7 @@ class MainActivity : Activity() {
         }
         root.addView(note)
 
-        // POLACZENIE BLUETOOTH NA DOLE
+        // POŁĄCZENIE BLUETOOTH
 
         addSectionTitle(root, "POŁĄCZENIE BLUETOOTH")
 
@@ -442,13 +446,13 @@ class MainActivity : Activity() {
             setTextColor(Color.BLACK)
             setHintTextColor(Color.GRAY)
             inputType = InputType.TYPE_CLASS_TEXT or
-                    InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                InputType.TYPE_TEXT_FLAG_MULTI_LINE
             minLines = 1
             maxLines = 4
             setPadding(dp(12), dp(12), dp(12), dp(12))
         }
 
-        val dialog = android.app.AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("Wpisz tekst")
             .setView(input)
             .setPositiveButton("WYŚLIJ DO TV", null)
@@ -473,24 +477,23 @@ class MainActivity : Activity() {
                 )
             }, 200)
 
-            dialog.getButton(
-                android.app.AlertDialog.BUTTON_POSITIVE
-            ).setOnClickListener {
-                val text = input.text.toString()
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                .setOnClickListener {
+                    val text = input.text.toString()
 
-                if (text.isNotBlank()) {
-                    sendText(text)
-                    dialog.dismiss()
-                } else {
-                    toast("Najpierw wpisz tekst.")
+                    if (text.isNotBlank()) {
+                        sendText(text)
+                        dialog.dismiss()
+                    } else {
+                        toast("Najpierw wpisz tekst.")
+                    }
                 }
-            }
         }
 
         dialog.show()
     }
 
-    // MAPOWANIE ZNAKOW NA KLAWISZE HID
+    // MAPOWANIE ZNAKÓW HID
 
     private fun mapCharacter(char: Char): Pair<Int, Int>? {
         if (char in 'a'..'z') {
@@ -552,16 +555,16 @@ class MainActivity : Activity() {
             return
         }
 
-        val characters = text.mapNotNull { char ->
-            mapCharacter(char)
-        }
+        val characters = text.mapNotNull { mapCharacter(it) }
 
         if (characters.isEmpty()) {
             toast("Brak obsługiwanych znaków.")
             return
         }
 
-        val unsupported = text.length != characters.size
+        if (text.length != characters.size) {
+            toast("Pominięto nieobsługiwane znaki, np. polskie litery.")
+        }
 
         characters.forEachIndexed { index, mapped ->
             val delay = index * 140L
@@ -574,19 +577,15 @@ class MainActivity : Activity() {
                 }, 70)
             }, delay)
         }
-
-        if (unsupported) {
-            toast("Pominięto nieobsługiwane znaki, np. polskie litery.")
-        }
     }
 
     private fun sendKeyboardReport(modifier: Int, key: Int) {
-        val d = target ?: return
+        val device = target ?: return
         val service = hid ?: return
 
         try {
             service.sendReport(
-                d,
+                device,
                 1,
                 byteArrayOf(
                     modifier.toByte(),
@@ -599,6 +598,8 @@ class MainActivity : Activity() {
             toast("Błąd wysyłania klawisza.")
         }
     }
+
+    // UPRAWNIENIA BLUETOOTH
 
     private fun ensurePermissionThenStart() {
         if (
@@ -620,7 +621,11 @@ class MainActivity : Activity() {
         permissions: Array<out String>,
         results: IntArray
     ) {
-        super.onRequestPermissionsResult(requestCode, permissions, results)
+        super.onRequestPermissionsResult(
+            requestCode,
+            permissions,
+            results
+        )
 
         if (
             requestCode == 41 &&
@@ -633,7 +638,20 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun hasConnectPermission(): Boolean {
+        return Build.VERSION.SDK_INT < 31 ||
+            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    // BLUETOOTH HID
+
     private fun startHid() {
+        if (!hasConnectPermission()) {
+            ensurePermissionThenStart()
+            return
+        }
+
         val a = adapter
 
         if (a == null || !a.isEnabled) {
@@ -647,14 +665,24 @@ class MainActivity : Activity() {
             return
         }
 
-        val ok = a.getProfileProxy(
-            this,
-            profileListener,
-            BluetoothProfile.HID_DEVICE
-        )
+        if (hid != null) {
+            registerHid()
+            refreshStatus()
+            return
+        }
 
-        if (!ok) {
-            toast("Nie udało się uruchomić Bluetooth HID.")
+        try {
+            val ok = a.getProfileProxy(
+                this,
+                profileListener,
+                BluetoothProfile.HID_DEVICE
+            )
+
+            if (!ok) {
+                toast("Nie udało się uruchomić Bluetooth HID.")
+            }
+        } catch (_: SecurityException) {
+            toast("Brak uprawnień Bluetooth.")
         }
 
         refreshStatus()
@@ -664,50 +692,25 @@ class MainActivity : Activity() {
         val service = hid ?: return
         if (registered) return
 
-        val sdp = BluetoothHidDeviceAppSdpSettings(
-            "Remote Control",
-            "Bluetooth remote control",
-            "Remote",
-            0x00,
-            descriptor
-        )
+        try {
+            val sdp = BluetoothHidDeviceAppSdpSettings(
+                "Remote Control",
+                "Bluetooth remote control",
+                "Remote",
+                0x00,
+                descriptor
+            )
 
-        val accepted = service.registerApp(
-            sdp,
-            null,
-            null,
-            mainExecutor,
-            hidCallback
-        )
+            val accepted = service.registerApp(
+                sdp,
+                null,
+                null,
+                mainExecutor,
+                hidCallback
+            )
 
-        if (!accepted) {
-            toast("Telefon odrzucił rejestrację HID.")
-        }
-
-        refreshStatus()
-    }
-
-    private fun choosePairedDevice() {
-        if (!hasConnectPermission()) return
-
-        val devices = try {
-            adapter?.bondedDevices?.toList() ?: emptyList()
+            if (!accepted) {
+                toast("Telefon odrzucił rejestrację HID.")
+            }
         } catch (_: SecurityException) {
-            emptyList()
-        }
-
-        if (devices.isEmpty()) {
-            toast("Najpierw sparuj dekoder w ustawieniach Bluetooth.")
-            return
-        }
-
-        val names = devices.map {
-            (it.name ?: "Urządzenie") + " (" + it.address + ")"
-        }.toTypedArray()
-
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Wybierz dekoder")
-            .setItems(names) { _, which ->
-                target = devices[which]
-                deviceInfo.text = "Wybrano: ${target?.name ?: "urządzenie"}"
- 
+         
