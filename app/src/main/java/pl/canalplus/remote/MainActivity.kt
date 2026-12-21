@@ -713,4 +713,181 @@ class MainActivity : Activity() {
                 toast("Telefon odrzucił rejestrację HID.")
             }
         } catch (_: SecurityException) {
+            
+            toast("Błąd rejestracji Bluetooth HID.")
+        }
+    }
+
+    private fun choosePairedDevice() {
+        if (!hasConnectPermission()) {
+            ensurePermissionThenStart()
+            return
+        }
+
+        try {
+            val devices = adapter?.bondedDevices?.toList() ?: emptyList()
+
+            if (devices.isEmpty()) {
+                toast("Brak sparowanych urządzeń Bluetooth.")
+                return
+            }
+
+            val names = devices.map {
+                "${it.name ?: "Nieznane urządzenie"}\n${it.address}"
+            }.toTypedArray()
+
+            AlertDialog.Builder(this)
+                .setTitle("Wybierz dekoder")
+                .setItems(names) { _, which ->
+                    target = devices[which]
+                    deviceInfo.text =
+                        "Wybrano: ${target?.name ?: "urządzenie"}"
+                    refreshStatus()
+                }
+                .setNegativeButton("ANULUJ", null)
+                .show()
+
+        } catch (_: SecurityException) {
+            toast("Brak uprawnień Bluetooth.")
+        }
+    }
+
+    private fun connectSelected() {
+        if (!hasConnectPermission()) {
+            ensurePermissionThenStart()
+            return
+        }
+
+        val device = target
+        val service = hid
+
+        if (device == null) {
+            toast("Najpierw wybierz dekoder.")
+            return
+        }
+
+        if (service == null || !registered) {
+            toast("Najpierw uruchom HID.")
+            startHid()
+            return
+        }
+
+        try {
+            val result = service.connect(device)
+            if (!result) {
+                toast("Nie udało się rozpocząć połączenia.")
+            }
+        } catch (_: SecurityException) {
+            toast("Brak uprawnień Bluetooth.")
+        }
+
+        refreshStatus()
+    }
+
+    private fun sendKeyboard(key: Int) {
+        if (!connected || target == null || hid == null) {
+            toast("Brak połączenia z dekoderem.")
+            return
+        }
+
+        sendKeyboardReport(0, key)
+
+        mainHandler.postDelayed({
+            sendKeyboardReport(0, 0)
+        }, 100)
+    }
+
+    private fun sendConsumer(usage: Int) {
+        val device = target
+        val service = hid
+
+        if (!connected || device == null || service == null) {
+            toast("Brak połączenia z dekoderem.")
+            return
+        }
+
+        try {
+            val report = byteArrayOf(
+                (usage and 0xFF).toByte(),
+                ((usage shr 8) and 0xFF).toByte()
+            )
+
+            service.sendReport(device, 2, report)
+
+            mainHandler.postDelayed({
+                try {
+                    service.sendReport(
+                        device,
+                        2,
+                        byteArrayOf(0, 0)
+                    )
+                } catch (_: Exception) {
+                    // Urządzenie mogło się rozłączyć.
+                }
+            }, 100)
+
+        } catch (_: SecurityException) {
+            toast("Brak uprawnień Bluetooth.")
+        } catch (_: Exception) {
+            toast("Nie udało się wysłać polecenia.")
+        }
+    }
+
+    private fun refreshStatus() {
+        if (!::status.isInitialized) return
+
+        status.text = when {
+            connected -> "● POŁĄCZONO Z DEKODEREM"
+            registered -> "● HID GOTOWY – OCZEKIWANIE NA DEKODER"
+            hid != null -> "HID URUCHOMIONY"
+            else -> "BLUETOOTH HID NIEAKTYWNY"
+        }
+
+        status.setTextColor(
+            if (connected) Color.GREEN else Color.LTGRAY
+        )
+
+        if (::deviceInfo.isInitialized && target != null) {
+            deviceInfo.text =
+                "Dekoder: ${target?.name ?: "urządzenie"}"
+        }
+    }
+
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
+    }
+
+    private fun matchWrap(): LinearLayout.LayoutParams {
+        return LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
+
+        try {
+            hid?.unregisterApp()
+            adapter?.let {
+                if (hid != null) {
+                    it.closeProfileProxy(
+                        BluetoothProfile.HID_DEVICE,
+                        hid
+                    )
+                }
+            }
+        } catch (_: Exception) {
+            // Zabezpieczenie przy zamykaniu aplikacji.
+        }
+
+        hid = null
+        super.onDestroy()
+    }
+}
+
          
