@@ -1,4 +1,3 @@
-
 package pl.canalplus.remote
 
 import android.Manifest
@@ -19,7 +18,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
-import android.widget.Button
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -287,14 +285,8 @@ class MainActivity : Activity() {
             else numbers.addView(View(this), params)
         }
 
-        val power = TextView(this).apply {
-            text = "⏻  ZASILANIE"
-            textSize = 16f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = rounded(red, 18)
-            
+        // PRZYCISKI ZASILANIA I UŚPIENIA
+
         val powerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -308,7 +300,9 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             background = rounded(red, 18)
             setPadding(dp(8), dp(15), dp(8), dp(15))
-            setOnClickListener { sendConsumer(0x0030) }
+            setOnClickListener {
+                sendConsumer(0x0030)
+            }
         }
 
         val sleep = TextView(this).apply {
@@ -319,20 +313,24 @@ class MainActivity : Activity() {
             setTextColor(Color.WHITE)
             background = rounded(buttonColor, 18)
             setPadding(dp(8), dp(15), dp(8), dp(15))
-            setOnClickListener { sendConsumer(0x0032) }
+            setOnClickListener {
+                sendConsumer(0x0032)
+            }
         }
 
-        powerRow.addView(power, LinearLayout.LayoutParams(
-            0, dp(54), 1f
-        ).apply {
-            setMargins(dp(3), dp(3), dp(3), dp(3))
-        })
+        powerRow.addView(
+            power,
+            LinearLayout.LayoutParams(0, dp(54), 1f).apply {
+                setMargins(dp(3), dp(3), dp(3), dp(3))
+            }
+        )
 
-        powerRow.addView(sleep, LinearLayout.LayoutParams(
-            0, dp(54), 1f
-        ).apply {
-            setMargins(dp(3), dp(3), dp(3), dp(3))
-        })
+        powerRow.addView(
+            sleep,
+            LinearLayout.LayoutParams(0, dp(54), 1f).apply {
+                setMargins(dp(3), dp(3), dp(3), dp(3))
+            }
+        )
 
         root.addView(
             powerRow,
@@ -349,7 +347,6 @@ class MainActivity : Activity() {
             setPadding(dp(5), dp(16), dp(5), 0)
         }
         root.addView(note)
-
 
         refreshStatus()
     }
