@@ -294,12 +294,52 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setTextColor(Color.WHITE)
             background = rounded(red, 18)
-            setPadding(dp(12), dp(15), dp(12), dp(15))
+            
+        val powerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+
+        val power = TextView(this).apply {
+            text = "⏻  ZASILANIE"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(red, 18)
+            setPadding(dp(8), dp(15), dp(8), dp(15))
             setOnClickListener { sendConsumer(0x0030) }
         }
 
+        val sleep = TextView(this).apply {
+            text = "☾  UŚPIJ"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(buttonColor, 18)
+            setPadding(dp(8), dp(15), dp(8), dp(15))
+            setOnClickListener { sendConsumer(0x0032) }
+        }
+
+        powerRow.addView(power, LinearLayout.LayoutParams(
+            0, dp(54), 1f
+        ).apply {
+            setMargins(dp(3), dp(3), dp(3), dp(3))
+        })
+
+        powerRow.addView(sleep, LinearLayout.LayoutParams(
+            0, dp(54), 1f
+        ).apply {
+            setMargins(dp(3), dp(3), dp(3), dp(3))
+        })
+
         root.addView(
-            power,
+            powerRow,
+            matchWrap().apply {
+                topMargin = dp(8)
+            }
+        )
 
         val note = TextView(this).apply {
             text = "Pozostaw aplikację otwartą podczas korzystania z pilota."
@@ -309,6 +349,7 @@ class MainActivity : Activity() {
             setPadding(dp(5), dp(16), dp(5), 0)
         }
         root.addView(note)
+
 
         refreshStatus()
     }
