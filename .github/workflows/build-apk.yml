@@ -30,7 +30,9 @@ jobs:
         run: |
           unzip CanalPlusRemote_GitHub_Actions.zip -d extracted
           cp -r extracted/CanalPlusRemote/. .
-
+      - name: Restore corrected MainActivity
+        run: |
+          git show HEAD:app/src/main/java/pl/canalplus/remote/MainActivity.kt > app/src/main/java/pl/canalplus/remote/MainActivity.kt
       - name: Set Java and Kotlin 17
         run: |
           python3 - <<'PY'
