@@ -1,3 +1,4 @@
+
 package pl.canalplus.remote
 
 import android.Manifest
@@ -30,7 +31,6 @@ class MainActivity : Activity() {
     private val screenBackground = Color.rgb(17, 18, 21)
     private val panel = Color.rgb(34, 36, 41)
     private val buttonColor = Color.rgb(53, 56, 63)
-    private val textColor = Color.WHITE
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -166,14 +166,60 @@ class MainActivity : Activity() {
         }
         root.addView(deviceInfo)
 
-        val connectionRow = row(root)
-        addButton(connectionRow, "HID", buttonColor, 1f) { startHid() }
-        addButton(connectionRow, "WYBIERZ", buttonColor, 1f) {
-            choosePairedDevice()
+        // ZASILANIE I UŚPIENIE NA GÓRZE
+
+        val powerRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
         }
-        addButton(connectionRow, "POŁĄCZ", red, 1f) {
-            connectSelected()
+
+        val power = TextView(this).apply {
+            text = "⏻  ZASILANIE"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(red, 18)
+            setPadding(dp(8), dp(15), dp(8), dp(15))
+            setOnClickListener {
+                sendConsumer(0x0030)
+            }
         }
+
+        val sleep = TextView(this).apply {
+            text = "☾  UŚPIJ"
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(buttonColor, 18)
+            setPadding(dp(8), dp(15), dp(8), dp(15))
+            setOnClickListener {
+                sendConsumer(0x0032)
+            }
+        }
+
+        powerRow.addView(
+            power,
+            LinearLayout.LayoutParams(0, dp(54), 1f).apply {
+                setMargins(dp(3), dp(3), dp(3), dp(3))
+            }
+        )
+
+        powerRow.addView(
+            sleep,
+            LinearLayout.LayoutParams(0, dp(54), 1f).apply {
+                setMargins(dp(3), dp(3), dp(3), dp(3))
+            }
+        )
+
+        root.addView(
+            powerRow,
+            matchWrap().apply {
+                topMargin = dp(8)
+                bottomMargin = dp(8)
+            }
+        )
 
         addSectionTitle(root, "NAWIGACJA")
 
@@ -285,68 +331,29 @@ class MainActivity : Activity() {
             else numbers.addView(View(this), params)
         }
 
-        // PRZYCISKI ZASILANIA I UŚPIENIA
-
-        val powerRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-
-        val power = TextView(this).apply {
-            text = "⏻  ZASILANIE"
-            textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = rounded(red, 18)
-            setPadding(dp(8), dp(15), dp(8), dp(15))
-            setOnClickListener {
-                sendConsumer(0x0030)
-            }
-        }
-
-        val sleep = TextView(this).apply {
-            text = "☾  UŚPIJ"
-            textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = rounded(buttonColor, 18)
-            setPadding(dp(8), dp(15), dp(8), dp(15))
-            setOnClickListener {
-                sendConsumer(0x0032)
-            }
-        }
-
-        powerRow.addView(
-            power,
-            LinearLayout.LayoutParams(0, dp(54), 1f).apply {
-                setMargins(dp(3), dp(3), dp(3), dp(3))
-            }
-        )
-
-        powerRow.addView(
-            sleep,
-            LinearLayout.LayoutParams(0, dp(54), 1f).apply {
-                setMargins(dp(3), dp(3), dp(3), dp(3))
-            }
-        )
-
-        root.addView(
-            powerRow,
-            matchWrap().apply {
-                topMargin = dp(8)
-            }
-        )
-
         val note = TextView(this).apply {
             text = "Pozostaw aplikację otwartą podczas korzystania z pilota."
             textSize = 11f
             gravity = Gravity.CENTER
             setTextColor(Color.GRAY)
-            setPadding(dp(5), dp(16), dp(5), 0)
+            setPadding(dp(5), dp(16), dp(5), dp(8))
         }
         root.addView(note)
+
+        // POŁĄCZENIE BLUETOOTH NA SAMYM DOLE
+
+        addSectionTitle(root, "POŁĄCZENIE BLUETOOTH")
+
+        val connectionRow = row(root)
+        addButton(connectionRow, "HID", buttonColor, 1f) {
+            startHid()
+        }
+        addButton(connectionRow, "WYBIERZ", buttonColor, 1f) {
+            choosePairedDevice()
+        }
+        addButton(connectionRow, "POŁĄCZ", red, 1f) {
+            connectSelected()
+        }
 
         refreshStatus()
     }
