@@ -19,7 +19,10 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.View
-import android.widget.GridLayout
+import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
+import android.text.InputType
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -166,7 +169,7 @@ class MainActivity : Activity() {
         }
         root.addView(deviceInfo)
 
-        // ZASILANIE I UŚPIENIE NA GÓRZE
+        // ZASILANIE I USPIENIE
 
         val powerRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -282,54 +285,30 @@ class MainActivity : Activity() {
             sendConsumer(0x009C)
         }
 
-        addSectionTitle(root, "KLAWIATURA NUMERYCZNA")
+        // NOWA KLAWIATURA TEKSTOWA
 
-        val numbers = GridLayout(this).apply {
-            columnCount = 3
-            rowCount = 4
-            alignmentMode = GridLayout.ALIGN_BOUNDS
-            background = rounded(panel, 20)
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+        addSectionTitle(root, "WPISYWANIE TEKSTU")
+
+        val textButton = TextView(this).apply {
+            text = "⌨  WPISZ TEKST"
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            background = rounded(buttonColor, 16)
+            setPadding(dp(12), dp(15), dp(12), dp(15))
+            setOnClickListener {
+                showTextDialog()
+            }
         }
 
         root.addView(
-            numbers,
+            textButton,
             matchWrap().apply {
                 topMargin = dp(4)
                 bottomMargin = dp(12)
             }
         )
-
-        val numberKeys = listOf(
-            "1" to 0x1E, "2" to 0x1F, "3" to 0x20,
-            "4" to 0x21, "5" to 0x22, "6" to 0x23,
-            "7" to 0x24, "8" to 0x25, "9" to 0x26,
-            "" to 0, "0" to 0x27, "⌫" to 0x2A
-        )
-
-        numberKeys.forEach { (label, key) ->
-            val button = TextView(this).apply {
-                text = label
-                textSize = 20f
-                gravity = Gravity.CENTER
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
-                background = rounded(buttonColor, 14)
-                setOnClickListener {
-                    if (key != 0) sendKeyboard(key)
-                }
-            }
-
-            val params = GridLayout.LayoutParams().apply {
-                width = 0
-                height = dp(54)
-                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                setMargins(dp(4), dp(4), dp(4), dp(4))
-            }
-
-            if (label.isNotEmpty()) numbers.addView(button, params)
-            else numbers.addView(View(this), params)
-        }
 
         val note = TextView(this).apply {
             text = "Pozostaw aplikację otwartą podczas korzystania z pilota."
@@ -340,7 +319,7 @@ class MainActivity : Activity() {
         }
         root.addView(note)
 
-        // POŁĄCZENIE BLUETOOTH NA SAMYM DOLE
+        // POLACZENIE BLUETOOTH NA DOLE
 
         addSectionTitle(root, "POŁĄCZENIE BLUETOOTH")
 
@@ -454,6 +433,173 @@ class MainActivity : Activity() {
         }
     }
 
+    // OKNO WPISYWANIA TEKSTU
+
+    private fun showTextDialog() {
+        val input = EditText(this).apply {
+            hint = "Wpisz tekst do dekodera"
+            textSize = 17f
+            setTextColor(Color.BLACK)
+            setHintTextColor(Color.GRAY)
+            inputType = InputType.TYPE_CLASS_TEXT or
+                    InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            minLines = 1
+            maxLines = 4
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("Wpisz tekst")
+            .setView(input)
+            .setPositiveButton("WYŚLIJ DO TV", null)
+            .setNegativeButton("ANULUJ", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.window?.setSoftInputMode(
+                WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE
+            )
+
+            input.requestFocus()
+
+            input.postDelayed({
+                val keyboard = getSystemService(
+                    INPUT_METHOD_SERVICE
+                ) as InputMethodManager
+
+                keyboard.showSoftInput(
+                    input,
+                    InputMethodManager.SHOW_IMPLICIT
+                )
+            }, 200)
+
+            dialog.getButton(
+                android.app.AlertDialog.BUTTON_POSITIVE
+            ).setOnClickListener {
+                val text = input.text.toString()
+
+                if (text.isNotBlank()) {
+                    sendText(text)
+                    dialog.dismiss()
+                } else {
+                    toast("Najpierw wpisz tekst.")
+                }
+            }
+        }
+
+        dialog.show()
+    }
+
+    // MAPOWANIE ZNAKOW NA KLAWISZE HID
+
+    private fun mapCharacter(char: Char): Pair<Int, Int>? {
+        if (char in 'a'..'z') {
+            return Pair(0, 0x04 + (char - 'a'))
+        }
+
+        if (char in 'A'..'Z') {
+            return Pair(2, 0x04 + (char - 'A'))
+        }
+
+        if (char in '1'..'9') {
+            return Pair(0, 0x1E + (char - '1'))
+        }
+
+        if (char == '0') return Pair(0, 0x27)
+        if (char == ' ') return Pair(0, 0x2C)
+        if (char == '\n') return Pair(0, 0x28)
+
+        return when (char) {
+            '!' -> Pair(2, 0x1E)
+            '@' -> Pair(2, 0x1F)
+            '#' -> Pair(2, 0x20)
+            '$' -> Pair(2, 0x21)
+            '%' -> Pair(2, 0x22)
+            '^' -> Pair(2, 0x23)
+            '&' -> Pair(2, 0x24)
+            '*' -> Pair(2, 0x25)
+            '(' -> Pair(2, 0x26)
+            ')' -> Pair(2, 0x27)
+            '-' -> Pair(0, 0x2D)
+            '_' -> Pair(2, 0x2D)
+            '=' -> Pair(0, 0x2E)
+            '+' -> Pair(2, 0x2E)
+            '[' -> Pair(0, 0x2F)
+            '{' -> Pair(2, 0x2F)
+            ']' -> Pair(0, 0x30)
+            '}' -> Pair(2, 0x30)
+            '\\' -> Pair(0, 0x31)
+            '|' -> Pair(2, 0x31)
+            ';' -> Pair(0, 0x33)
+            ':' -> Pair(2, 0x33)
+            '\'' -> Pair(0, 0x34)
+            '"' -> Pair(2, 0x34)
+            '`' -> Pair(0, 0x35)
+            '~' -> Pair(2, 0x35)
+            ',' -> Pair(0, 0x36)
+            '<' -> Pair(2, 0x36)
+            '.' -> Pair(0, 0x37)
+            '>' -> Pair(2, 0x37)
+            '/' -> Pair(0, 0x38)
+            '?' -> Pair(2, 0x38)
+            else -> null
+        }
+    }
+
+    private fun sendText(text: String) {
+        if (!connected || target == null || hid == null) {
+            toast("Brak połączenia z dekoderem.")
+            return
+        }
+
+        val characters = text.mapNotNull { char ->
+            mapCharacter(char)
+        }
+
+        if (characters.isEmpty()) {
+            toast("Brak obsługiwanych znaków.")
+            return
+        }
+
+        val unsupported = text.length != characters.size
+
+        characters.forEachIndexed { index, mapped ->
+            val delay = index * 140L
+
+            mainHandler.postDelayed({
+                sendKeyboardReport(mapped.first, mapped.second)
+
+                mainHandler.postDelayed({
+                    sendKeyboardReport(0, 0)
+                }, 70)
+            }, delay)
+        }
+
+        if (unsupported) {
+            toast("Pominięto nieobsługiwane znaki, np. polskie litery.")
+        }
+    }
+
+    private fun sendKeyboardReport(modifier: Int, key: Int) {
+        val d = target ?: return
+        val service = hid ?: return
+
+        try {
+            service.sendReport(
+                d,
+                1,
+                byteArrayOf(
+                    modifier.toByte(),
+                    0,
+                    key.toByte(),
+                    0, 0, 0, 0, 0
+                )
+            )
+        } catch (_: Exception) {
+            toast("Błąd wysyłania klawisza.")
+        }
+    }
+
     private fun ensurePermissionThenStart() {
         if (
             Build.VERSION.SDK_INT >= 31 &&
@@ -564,151 +710,4 @@ class MainActivity : Activity() {
             .setItems(names) { _, which ->
                 target = devices[which]
                 deviceInfo.text = "Wybrano: ${target?.name ?: "urządzenie"}"
-                refreshStatus()
-            }
-            .setNegativeButton("Anuluj", null)
-            .show()
-    }
-
-    private fun connectSelected() {
-        if (!hasConnectPermission()) return
-
-        val service = hid
-        val device = target
-
-        if (service == null || !registered) {
-            toast("Najpierw uruchom HID.")
-            return
-        }
-
-        if (device == null) {
-            toast("Najpierw wybierz dekoder.")
-            return
-        }
-
-        try {
-            service.connect(device)
-            toast("Wysłano żądanie połączenia.")
-        } catch (_: SecurityException) {
-            toast("Brak uprawnienia Bluetooth.")
-        }
-    }
-
-    private fun sendKeyboard(key: Int) {
-        val d = target
-        val service = hid
-
-        if (!connected || d == null || service == null) {
-            toast("Brak połączenia z dekoderem.")
-            return
-        }
-
-        try {
-            service.sendReport(
-                d,
-                1,
-                byteArrayOf(0, 0, key.toByte(), 0, 0, 0, 0, 0)
-            )
-
-            mainHandler.postDelayed({
-                try {
-                    service.sendReport(d, 1, ByteArray(8))
-                } catch (_: Exception) {
-                }
-            }, 70)
-
-        } catch (_: SecurityException) {
-            toast("Brak uprawnienia Bluetooth.")
-        }
-    }
-
-    private fun sendConsumer(usage: Int) {
-        val d = target
-        val service = hid
-
-        if (!connected || d == null || service == null) {
-            toast("Brak połączenia z dekoderem.")
-            return
-        }
-
-        try {
-            service.sendReport(
-                d,
-                2,
-                byteArrayOf(
-                    (usage and 0xFF).toByte(),
-                    ((usage shr 8) and 0xFF).toByte()
-                )
-            )
-
-            mainHandler.postDelayed({
-                try {
-                    service.sendReport(d, 2, byteArrayOf(0, 0))
-                } catch (_: Exception) {
-                }
-            }, 100)
-
-        } catch (_: SecurityException) {
-            toast("Brak uprawnienia Bluetooth.")
-        }
-    }
-
-    private fun hasConnectPermission(): Boolean {
-        if (
-            Build.VERSION.SDK_INT >= 31 &&
-            checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
-                != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(
-                arrayOf(Manifest.permission.BLUETOOTH_CONNECT),
-                41
-            )
-            return false
-        }
-        return true
-    }
-
-    private fun refreshStatus() {
-        if (!::status.isInitialized) return
-
-        val bt = adapter?.isEnabled == true
-
-        status.text = when {
-            !bt -> "Bluetooth telefonu: wyłączony"
-            !registered -> "Bluetooth włączony – oczekiwanie na HID"
-            connected -> "Połączono z dekoderem"
-            else -> "HID aktywny – oczekiwanie na połączenie"
-        }
-
-        if (::deviceInfo.isInitialized && target != null) {
-            deviceInfo.text = "Urządzenie: ${target?.name ?: "sparowane"}"
-        }
-    }
-
-    private fun matchWrap() =
-        LinearLayout.LayoutParams(-1, -2)
-
-    private fun dp(value: Int): Int =
-        (value * resources.displayMetrics.density).toInt()
-
-    private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-
-        try {
-            hid?.unregisterApp()
-        } catch (_: Exception) {
-        }
-
-        try {
-            adapter?.closeProfileProxy(
-                BluetoothProfile.HID_DEVICE,
-                hid
-            )
-        } catch (_: Exception) {
-        }
-    }
-}
+ 
