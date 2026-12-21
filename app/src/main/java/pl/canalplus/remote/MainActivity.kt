@@ -300,10 +300,6 @@ class MainActivity : Activity() {
 
         root.addView(
             power,
-            matchWrap().apply {
-                topMargin = dp(8)
-            }
-        )
 
         val note = TextView(this).apply {
             text = "Pozostaw aplikację otwartą podczas korzystania z pilota."
