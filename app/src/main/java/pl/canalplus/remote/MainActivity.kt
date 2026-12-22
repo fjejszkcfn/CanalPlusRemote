@@ -438,7 +438,37 @@ private fun addRoundButton(
         }
     }
 }
+private fun addButton(
+    parent: LinearLayout,
+    label: String,
+    key: Int
+) {
+    val button = TextView(this).apply {
+        text = label
+        textSize = 14f
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(textColor)
+        gravity = Gravity.CENTER
+        background = rounded(buttonColor, 18)
+        isFocusable = true
+        isClickable = true
+        setPadding(dp(10), dp(10), dp(10), dp(10))
 
+        setOnClickListener {
+            sendKeyboard(key)
+        }
+    }
+
+    val params = LinearLayout.LayoutParams(
+        0,
+        dp(48),
+        1f
+    )
+
+    params.setMargins(dp(4), dp(4), dp(4), dp(4))
+    parent.addView(button, params)
+}
+   
     private fun rounded(color: Int, radius: Int): GradientDrawable {
         return GradientDrawable().apply {
             setColor(color)
