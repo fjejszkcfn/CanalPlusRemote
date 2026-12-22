@@ -28,13 +28,16 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.view.MotionEvent
 
 class MainActivity : Activity() {
 
-    private val red = Color.rgb(220, 25, 45)
-    private val screenBackground = Color.rgb(17, 18, 21)
-    private val panel = Color.rgb(34, 36, 41)
-    private val buttonColor = Color.rgb(53, 56, 63)
+    private val red = Color.rgb(138, 180, 248)
+private val screenBackground = Color.rgb(19, 20, 23)
+private val panel = Color.rgb(39, 41, 46)
+private val buttonColor = Color.rgb(55, 57, 63)
+private val accent = Color.rgb(138, 180, 248)
+private val textColor = Color.rgb(245, 246, 250)
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -132,213 +135,214 @@ class MainActivity : Activity() {
     }
 
     private fun buildUi() {
-        val scroll = ScrollView(this)
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(18), dp(12), dp(18), dp(24))
-            setBackgroundColor(screenBackground)
+    val scroll = ScrollView(this)
+
+    val root = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(dp(18), dp(8), dp(18), dp(22))
+        setBackgroundColor(screenBackground)
+    }
+
+    scroll.addView(root)
+    setContentView(scroll)
+
+    // GÓRNY PASEK
+
+    val header = TextView(this).apply {
+        text = "Google TV Remote"
+        textSize = 23f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setTextColor(textColor)
+        setPadding(0, dp(18), 0, dp(15))
+    }
+
+    root.addView(header, matchWrap())
+
+    status = TextView(this).apply {
+        textSize = 12f
+        gravity = Gravity.CENTER
+        setTextColor(Color.LTGRAY)
+        setPadding(dp(12), dp(11), dp(12), dp(11))
+        background = rounded(panel, 25)
+    }
+
+    root.addView(status, matchWrap())
+
+    deviceInfo = TextView(this).apply {
+        text = "Nie wybrano dekodera"
+        textSize = 12f
+        gravity = Gravity.CENTER
+        setTextColor(Color.GRAY)
+        setPadding(0, dp(8), 0, dp(12))
+    }
+
+    root.addView(deviceInfo)
+
+    // ZASILANIE
+
+    val powerRow = row(root)
+
+    addButton(powerRow, "⏻", buttonColor, 1f) {
+        sendConsumer(0x0030)
+    }
+
+    addButton(powerRow, "☾", buttonColor, 1f) {
+        sendConsumer(0x0032)
+    }
+
+    addButton(powerRow, "⚙", buttonColor, 1f) {
+        sendKeyboard(0x65)
+    }
+
+    // PANEL NAWIGACJI
+
+    addSectionTitle(root, "NAWIGACJA")
+
+    val pad = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER
+        background = rounded(panel, 100)
+        setPadding(dp(12), dp(12), dp(12), dp(12))
+    }
+
+    root.addView(
+        pad,
+        matchWrap().apply {
+            topMargin = dp(5)
+            bottomMargin = dp(12)
         }
+    )
 
-        scroll.addView(root)
-        setContentView(scroll)
+    addRoundButton(pad, "▲", buttonColor, 0x52)
 
-        val header = TextView(this).apply {
-            text = "REMOTE"
-            textSize = 23f
-            letterSpacing = 0.18f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            setPadding(0, dp(12), 0, dp(14))
+    val middle = row(pad)
+
+    addRoundButton(middle, "◀", buttonColor, 0x50, 1f)
+    addRoundButton(middle, "OK", accent, 0x28, 1.15f)
+    addRoundButton(middle, "▶", buttonColor, 0x4F, 1f)
+
+    addRoundButton(pad, "▼", buttonColor, 0x51)
+
+    // PRZYCISKI FUNKCYJNE
+
+    val navigation = row(root)
+
+    addButton(navigation, "↶", buttonColor, 1f) {
+        sendKeyboard(0x29)
+    }
+
+    addButton(navigation, "⌂", buttonColor, 1f) {
+        sendConsumer(0x0223)
+    }
+
+    addButton(navigation, "⋮", buttonColor, 1f) {
+        sendKeyboard(0x65)
+    }
+
+    // ASYSTENT
+
+    val assistant = row(root)
+
+    addButton(assistant, "🎙  ASYSTENT", buttonColor, 1f) {
+        sendConsumer(0x00CF)
+    }
+
+    // GŁOŚNOŚĆ
+
+    addSectionTitle(root, "GŁOŚNOŚĆ")
+
+    val volume = row(root)
+
+    addButton(volume, "−", buttonColor, 1f) {
+        sendConsumer(0x00EA)
+    }
+
+    addButton(volume, "MUTE", buttonColor, 1f) {
+        sendConsumer(0x00E2)
+    }
+
+    addButton(volume, "+", buttonColor, 1f) {
+        sendConsumer(0x00E9)
+    }
+
+    // MULTIMEDIA
+
+    addSectionTitle(root, "MULTIMEDIA")
+
+    val media = row(root)
+
+    addButton(media, "⏮", buttonColor, 1f) {
+        sendConsumer(0x00B6)
+    }
+
+    addButton(media, "▶ / ❚❚", buttonColor, 1.3f) {
+        sendConsumer(0x00CD)
+    }
+
+    addButton(media, "⏭", buttonColor, 1f) {
+        sendConsumer(0x00B5)
+    }
+
+    // KANAŁY
+
+    val channels = row(root)
+
+    addButton(channels, "CH −", buttonColor, 1f) {
+        sendConsumer(0x009D)
+    }
+
+    addButton(channels, "CH +", buttonColor, 1f) {
+        sendConsumer(0x009C)
+    }
+
+    // PISANIE
+
+    addSectionTitle(root, "KLAWIATURA")
+
+    val textButton = TextView(this).apply {
+        text = "⌨  WPISZ TEKST"
+        textSize = 14f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+        background = rounded(buttonColor, 25)
+        setPadding(dp(12), dp(16), dp(12), dp(16))
+
+        setOnClickListener {
+            showTextDialog()
         }
-        root.addView(header, matchWrap())
+    }
 
-        status = TextView(this).apply {
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setTextColor(Color.LTGRAY)
-            setPadding(dp(10), dp(12), dp(10), dp(12))
-            background = rounded(panel, 14)
+    root.addView(
+        textButton,
+        matchWrap().apply {
+            topMargin = dp(4)
+            bottomMargin = dp(12)
         }
-        root.addView(status, matchWrap())
+    )
 
-        deviceInfo = TextView(this).apply {
-            text = "Dekoder: nie wybrano"
-            textSize = 12f
-            gravity = Gravity.CENTER
-            setTextColor(Color.LTGRAY)
-            setPadding(0, dp(8), 0, dp(8))
-        }
-        root.addView(deviceInfo)
+    // BLUETOOTH
 
-        // ZASILANIE I USYPIANIE
+    addSectionTitle(root, "POŁĄCZENIE BLUETOOTH")
 
-        val powerRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
+    val connectionRow = row(root)
 
-        val power = TextView(this).apply {
-            text = "⏻  ZASILANIE"
-            textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = rounded(red, 18)
-            setPadding(dp(8), dp(15), dp(8), dp(15))
-            setOnClickListener {
-                sendConsumer(0x0030)
-            }
-        }
+    addButton(connectionRow, "HID", buttonColor, 1f) {
+        startHid()
+    }
 
-        val sleep = TextView(this).apply {
-            text = "☾  UŚPIJ"
-            textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = rounded(buttonColor, 18)
-            setPadding(dp(8), dp(15), dp(8), dp(15))
-            setOnClickListener {
-                sendConsumer(0x0032)
-            }
-        }
+    addButton(connectionRow, "WYBIERZ", buttonColor, 1f) {
+        choosePairedDevice()
+    }
 
-        powerRow.addView(
-            power,
-            LinearLayout.LayoutParams(0, dp(54), 1f).apply {
-                setMargins(dp(3), dp(3), dp(3), dp(3))
-            }
-        )
+    addButton(connectionRow, "POŁĄCZ", accent, 1f) {
+        connectSelected()
+    }
 
-        powerRow.addView(
-            sleep,
-            LinearLayout.LayoutParams(0, dp(54), 1f).apply {
-                setMargins(dp(3), dp(3), dp(3), dp(3))
-            }
-        )
-
-        root.addView(
-            powerRow,
-            matchWrap().apply {
-                topMargin = dp(8)
-                bottomMargin = dp(8)
-            }
-        )
-
-        addSectionTitle(root, "NAWIGACJA")
-
-        val pad = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            background = rounded(panel, 24)
-            setPadding(dp(12), dp(14), dp(12), dp(14))
-        }
-
-        root.addView(
-            pad,
-            matchWrap().apply {
-                topMargin = dp(5)
-                bottomMargin = dp(12)
-            }
-        )
-
-        addRoundButton(pad, "▲", buttonColor, 0x52)
-
-        val middle = row(pad)
-        addRoundButton(middle, "◀", buttonColor, 0x50, 1f)
-        addRoundButton(middle, "OK", red, 0x28, 1.15f)
-        addRoundButton(middle, "▶", buttonColor, 0x4F, 1f)
-
-        addRoundButton(pad, "▼", buttonColor, 0x51)
-
-        val navigation = row(root)
-        addButton(navigation, "WSTECZ", buttonColor, 1f) {
-            sendKeyboard(0x29)
-        }
-        addButton(navigation, "HOME", buttonColor, 1f) {
-            sendConsumer(0x0223)
-        }
-        addButton(navigation, "MENU", buttonColor, 1f) {
-            sendKeyboard(0x65)
-        }
-
-        addSectionTitle(root, "STEROWANIE")
-
-        val volume = row(root)
-        addButton(volume, "VOL −", buttonColor, 1f) {
-            sendConsumer(0x00EA)
-        }
-        addButton(volume, "MUTE", buttonColor, 1f) {
-            sendConsumer(0x00E2)
-        }
-        addButton(volume, "VOL +", buttonColor, 1f) {
-            sendConsumer(0x00E9)
-        }
-
-        val media = row(root)
-        addButton(media, "CH −", buttonColor, 1f) {
-            sendConsumer(0x009D)
-        }
-        addButton(media, "PLAY / PAUSE", buttonColor, 1.5f) {
-            sendConsumer(0x00CD)
-        }
-        addButton(media, "CH +", buttonColor, 1f) {
-            sendConsumer(0x009C)
-        }
-
-        // WPISYWANIE TEKSTU
-
-        addSectionTitle(root, "WPISYWANIE TEKSTU")
-
-        val textButton = TextView(this).apply {
-            text = "⌨  WPISZ TEKST"
-            textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = rounded(buttonColor, 16)
-            setPadding(dp(12), dp(15), dp(12), dp(15))
-            setOnClickListener {
-                showTextDialog()
-            }
-        }
-
-        root.addView(
-            textButton,
-            matchWrap().apply {
-                topMargin = dp(4)
-                bottomMargin = dp(12)
-            }
-        )
-
-        val note = TextView(this).apply {
-            text = "Pozostaw aplikację otwartą podczas korzystania z pilota."
-            textSize = 11f
-            gravity = Gravity.CENTER
-            setTextColor(Color.GRAY)
-            setPadding(dp(5), dp(16), dp(5), dp(8))
-        }
-        root.addView(note)
-
-        // POŁĄCZENIE BLUETOOTH
-
-        addSectionTitle(root, "POŁĄCZENIE BLUETOOTH")
-
-        val connectionRow = row(root)
-        addButton(connectionRow, "HID", buttonColor, 1f) {
-            startHid()
-        }
-        addButton(connectionRow, "WYBIERZ", buttonColor, 1f) {
-            choosePairedDevice()
-        }
-        addButton(connectionRow, "POŁĄCZ", red, 1f) {
-            connectSelected()
-        }
-
-        refreshStatus()
+    refreshStatus()
     }
 
     private fun addSectionTitle(parent: LinearLayout, title: String) {
@@ -365,63 +369,75 @@ class MainActivity : Activity() {
         return result
     }
 
-    private fun addButton(
-        parent: LinearLayout,
-        label: String,
-        color: Int,
-        weight: Float,
-        action: () -> Unit
-    ) {
-        val button = TextView(this).apply {
-            text = label
-            textSize = 12f
-            gravity = Gravity.CENTER
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            background = rounded(color, 14)
-            setPadding(dp(4), dp(8), dp(4), dp(8))
-            setOnClickListener { action() }
-        }
-
-        val params = LinearLayout.LayoutParams(
-            0,
-            dp(48),
-            weight
-        ).apply {
-            setMargins(dp(3), dp(3), dp(3), dp(3))
-        }
-
-        parent.addView(button, params)
+private fun addRoundButton(
+    parent: LinearLayout,
+    label: String,
+    color: Int,
+    key: Int,
+    weight: Float = 0f
+) {
+    val button = TextView(this).apply {
+        text = label
+        textSize = if (label == "OK") 17f else 25f
+        typeface = Typeface.DEFAULT_BOLD
+        gravity = Gravity.CENTER
+        setTextColor(Color.WHITE)
+        background = oval(color)
     }
 
-    private fun addRoundButton(
-        parent: LinearLayout,
-        label: String,
-        color: Int,
-        key: Int,
-        weight: Float = 0f
-    ) {
-        val button = TextView(this).apply {
-            text = label
-            textSize = if (label == "OK") 17f else 25f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            background = oval(color)
-            setOnClickListener { sendKeyboard(key) }
-        }
+    val size = if (weight > 1f) dp(68) else dp(62)
 
-        val size = if (weight > 1f) dp(68) else dp(62)
-
-        val params = if (weight > 0f) {
-            LinearLayout.LayoutParams(0, size, weight)
-        } else {
-            LinearLayout.LayoutParams(size, size)
-        }
-
-        params.setMargins(dp(7), dp(5), dp(7), dp(5))
-        parent.addView(button, params)
+    val params = if (weight > 0f) {
+        LinearLayout.LayoutParams(0, size, weight)
+    } else {
+        LinearLayout.LayoutParams(size, size)
     }
+
+    params.setMargins(dp(7), dp(5), dp(7), dp(5))
+    parent.addView(button, params)
+
+    if (label == "OK") {
+        button.setOnClickListener {
+            sendKeyboard(key)
+        }
+    } else {
+        button.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    view.isPressed = true
+
+                    sendKeyboard(key)
+
+                    val repeat = object : Runnable {
+                        override fun run() {
+                            if (view.isPressed) {
+                                sendKeyboard(key)
+                                mainHandler.postDelayed(this, 110)
+                            }
+                        }
+                    }
+
+                    view.setTag(repeat)
+                    mainHandler.postDelayed(repeat, 220)
+                    true
+                }
+
+                MotionEvent.ACTION_UP,
+                MotionEvent.ACTION_CANCEL -> {
+                    view.isPressed = false
+
+                    (view.getTag() as? Runnable)?.let {
+                        mainHandler.removeCallbacks(it)
+                    }
+
+                    true
+                }
+
+                else -> true
+            }
+        }
+    }
+}
 
     private fun rounded(color: Int, radius: Int): GradientDrawable {
         return GradientDrawable().apply {
