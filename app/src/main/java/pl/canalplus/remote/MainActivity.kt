@@ -247,7 +247,7 @@ private val textColor = Color.rgb(245, 246, 250)
     val assistant = row(root)
 
     addButton(assistant, "🎙  ASYSTENT", buttonColor, 1f) {
-        sendConsumer(0x00CF)
+        sendKeyboard(0x65)
     }
 
     // GŁOŚNOŚĆ
@@ -268,23 +268,6 @@ private val textColor = Color.rgb(245, 246, 250)
         sendConsumer(0x00E9)
     }
 
-    // MULTIMEDIA
-
-    addSectionTitle(root, "MULTIMEDIA")
-
-    val media = row(root)
-
-    addButton(media, "⏮", buttonColor, 1f) {
-        sendConsumer(0x00B6)
-    }
-
-    addButton(media, "▶ / ❚❚", buttonColor, 1.3f) {
-        sendConsumer(0x00CD)
-    }
-
-    addButton(media, "⏭", buttonColor, 1f) {
-        sendConsumer(0x00B5)
-    }
 
     // KANAŁY
 
