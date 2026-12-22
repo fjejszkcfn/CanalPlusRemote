@@ -442,12 +442,12 @@ private fun addButton(
     parent: LinearLayout,
     label: String,
     color: Int,
-    key: Int,
-    weight: Float = 0f
+    weight: Float = 0f,
+    action: () -> Unit
 ) {
     val button = TextView(this).apply {
         text = label
-        textSize = 14f
+        textSize = 22f
         typeface = Typeface.DEFAULT_BOLD
         setTextColor(Color.WHITE)
         gravity = Gravity.CENTER
@@ -457,7 +457,7 @@ private fun addButton(
         setPadding(dp(10), dp(10), dp(10), dp(10))
 
         setOnClickListener {
-            sendKeyboard(key)
+            action()
         }
     }
 
