@@ -377,6 +377,7 @@ private val descriptor = """
     }
 
 
+
 private fun addRoundButton(
     parent: LinearLayout,
     label: String,
@@ -408,65 +409,45 @@ private fun addRoundButton(
         button.setOnClickListener {
             sendKeyboard(key)
         }
-        return
-    }
+    } else {
+        button.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    view.isPressed = true
 
-    button.setOnTouchListener { view, event ->
-        when (event.actionMasked) {
+                    sendKeyboard(key)
 
-            MotionEvent.ACTION_DOWN -> {
-                view.isPressed = true
-
-                val startTime = System.currentTimeMillis()
-
-                val (dx, dy) = when (key) {
-                    0x52 -> Pair(0, -1)
-                    0x51 -> Pair(0, 1)
-                    0x50 -> Pair(-1, 0)
-                    0x4F -> Pair(1, 0)
-                    else -> Pair(0, 0)
-                }
-
-                val repeat = object : Runnable {
-                    override fun run() {
-                        if (!view.isPressed) return
-
-                        val held = System.currentTimeMillis() - startTime
-
-                        val speed = when {
-                            held < 300 -> 3
-                            held < 700 -> 6
-                            held < 1200 -> 10
-                            else -> 18
+                    val repeat = object : Runnable {
+                        override fun run() {
+                            if (view.isPressed) {
+                                sendKeyboard(key)
+                                mainHandler.postDelayed(this, 50)
+                            }
                         }
-
-                        sendMouseMove(dx * speed, dy * speed)
-
-                        mainHandler.postDelayed(this, 20)
                     }
+
+                    view.setTag(repeat)
+                    mainHandler.postDelayed(repeat, 50)
+                    true
                 }
 
-                view.setTag(repeat)
-                mainHandler.post(repeat)
+                MotionEvent.ACTION_UP,
+                MotionEvent.ACTION_CANCEL -> {
+                    view.isPressed = false
 
-                true
-            }
+                    (view.getTag() as? Runnable)?.let {
+                        mainHandler.removeCallbacks(it)
+                    }
 
-            MotionEvent.ACTION_UP,
-            MotionEvent.ACTION_CANCEL -> {
-                view.isPressed = false
-
-                (view.getTag() as? Runnable)?.let {
-                    mainHandler.removeCallbacks(it)
+                    true
                 }
 
-                true
+                else -> true
             }
-
-            else -> true
         }
     }
 }
+
 
 private fun addButton(
     parent: LinearLayout,
