@@ -50,32 +50,56 @@ private val textColor = Color.rgb(245, 246, 250)
     private lateinit var status: TextView
     private lateinit var deviceInfo: TextView
 
-    private val descriptor = """
-        05 01
-        09 06
-        A1 01
-        85 01
-        05 07
-        19 E0 29 E7
-        15 00 25 01 75 01 95 08
-        81 02
-        95 01 75 08 81 01
-        95 06 75 08 15 00 25 65
-        05 07 19 00 29 65 81 00
-        C0
-        05 0C
-        09 01
-        A1 01
-        85 02
-        15 00 26 FF 03
-        19 00 2A FF 03
-        75 10 95 01
-        81 00
-        C0
-    """.trimIndent()
-        .split(Regex("\\s+"))
-        .map { it.toInt(16).toByte() }
-        .toByteArray()
+    
+private val descriptor = """
+    05 01
+    09 06
+    A1 01
+    85 01
+    05 07
+    19 E0 29 E7
+    15 00 25 01 75 01 95 08
+    81 02
+    95 01 75 08 81 01
+    95 06 75 08 15 00 25 65
+    05 07 19 00 29 65 81 00
+    C0
+
+    05 0C
+    09 01
+    A1 01
+    85 02
+    15 00 26 FF 03
+    19 00 2A FF 03
+    75 10 95 01
+    81 00
+    C0
+
+    05 01
+    09 02
+    A1 01
+    85 03
+    09 01
+    A1 00
+    05 09
+    19 01 29 03
+    15 00 25 01
+    95 03 75 01
+    81 02
+    95 01 75 05
+    81 01
+    05 01
+    09 30 09 31
+    16 01 80 26 FF 7F
+    75 10 95 02
+    81 06
+    C0
+    C0
+""".trimIndent()
+    .split(Regex("\\s+"))
+    .map { it.toInt(16).toByte() }
+    .toByteArray()
+
 
     private val hidCallback = object : BluetoothHidDevice.Callback() {
 
@@ -352,6 +376,7 @@ private val textColor = Color.rgb(245, 246, 250)
         return result
     }
 
+
 private fun addRoundButton(
     parent: LinearLayout,
     label: String,
@@ -383,44 +408,66 @@ private fun addRoundButton(
         button.setOnClickListener {
             sendKeyboard(key)
         }
-    } else {
-        button.setOnTouchListener { view, event ->
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    view.isPressed = true
+        return
+    }
 
-                    sendKeyboard(key)
+    button.setOnTouchListener { view, event ->
+        when (event.actionMasked) {
 
-                    val repeat = object : Runnable {
-                        override fun run() {
-                            if (view.isPressed) {
-                                sendKeyboard(key)
-                                mainHandler.postDelayed(this, 50)
-                            }
+            MotionEvent.ACTION_DOWN -> {
+                view.isPressed = true
+
+                val startTime = System.currentTimeMillis()
+
+                val (dx, dy) = when (key) {
+                    0x52 -> Pair(0, -1)
+                    0x51 -> Pair(0, 1)
+                    0x50 -> Pair(-1, 0)
+                    0x4F -> Pair(1, 0)
+                    else -> Pair(0, 0)
+                }
+
+                val repeat = object : Runnable {
+                    override fun run() {
+                        if (!view.isPressed) return
+
+                        val held = System.currentTimeMillis() - startTime
+
+                        val speed = when {
+                            held < 300 -> 3
+                            held < 700 -> 6
+                            held < 1200 -> 10
+                            else -> 18
                         }
-                    }
 
-                    view.setTag(repeat)
-                    mainHandler.postDelayed(repeat, 50)
-                    true
+                        sendMouseMove(dx * speed, dy * speed)
+
+                        mainHandler.postDelayed(this, 20)
+                    }
                 }
 
-                MotionEvent.ACTION_UP,
-                MotionEvent.ACTION_CANCEL -> {
-                    view.isPressed = false
+                view.setTag(repeat)
+                mainHandler.post(repeat)
 
-                    (view.getTag() as? Runnable)?.let {
-                        mainHandler.removeCallbacks(it)
-                    }
-
-                    true
-                }
-
-                else -> true
+                true
             }
+
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL -> {
+                view.isPressed = false
+
+                (view.getTag() as? Runnable)?.let {
+                    mainHandler.removeCallbacks(it)
+                }
+
+                true
+            }
+
+            else -> true
         }
     }
 }
+
 private fun addButton(
     parent: LinearLayout,
     label: String,
@@ -829,6 +876,32 @@ private fun addButton(
             sendKeyboardReport(0, 0)
         }, 100)
     }
+
+private fun sendMouseMove(dx: Int, dy: Int) {
+    val device = target ?: return
+    val service = hid ?: return
+
+    if (!connected) return
+
+    try {
+        val x = dx.toShort()
+        val y = dy.toShort()
+
+        service.sendReport(
+            device,
+            3,
+            byteArrayOf(
+                0,
+                x.toByte(),
+                (x.toInt() shr 8).toByte(),
+                y.toByte(),
+                (y.toInt() shr 8).toByte()
+            )
+        )
+    } catch (_: Exception) {
+        // Ignorujemy pojedyncze błędy ruchu myszy
+    }
+}
 
     private fun sendConsumer(usage: Int) {
         val device = target
