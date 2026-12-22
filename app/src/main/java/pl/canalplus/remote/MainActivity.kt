@@ -412,13 +412,13 @@ private fun addRoundButton(
                         override fun run() {
                             if (view.isPressed) {
                                 sendKeyboard(key)
-                                mainHandler.postDelayed(this, 110)
+                                mainHandler.postDelayed(this, 50)
                             }
                         }
                     }
 
                     view.setTag(repeat)
-                    mainHandler.postDelayed(repeat, 220)
+                    mainHandler.postDelayed(repeat, 50)
                     true
                 }
 
